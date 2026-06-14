@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SITTA - Dashboard</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet" />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+
+<body>
+    <div class="wrapper" id="app">
+        <div class="main">
+            <header class="header">
+                <div class="header-right">
+                    <img src="assets/logo-ut.png" alt="Logo UT">
+                    <h1>Sitta Praktik</h1>
+                </div>
+                <span>Selamat Datang, Adhri</span>
+            </header>
+            <main>
+                <div class="container">
+                    <div class="menu-grid">
+                        <tab-card v-for="(tab, index) in tabs" :key="index" :title="tab.label" :icons="tab.icons"
+                            @click="currentActive = index" :is-active="currentActive === index">
+                        </tab-card>
+                    </div>
+
+                    <div v-show="currentActive === 0" style="margin-top: 1rem;">
+                        <div class="form-filter-sort">
+                            <div class="form-filter">
+                                <h4>Filter</h4>
+                                <div class="form-group">
+                                    <label>UT-Daerah</label>
+                                    <select v-model="filter.upbjj">
+                                        <option value="">Pilih UT-Daerah</option>
+                                        <option v-for="(item, index) in upbjjList" :key="index" :value="item">{{ item }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <div v-show="filter.upbjj" class="form-group">
+                                    <label>Kategori Mata Kuliah</label>
+                                    <select v-model="filter.kategori">
+                                        <option value="">Kategori Mata Kuliah</option>
+                                        <option v-for="(item, index) in kategoriList" :key="index" :value="item">{{ item
+                                            }}</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-sort">
+                                <h4>Urutkan</h4>
+                                <div class="form-group">
+                                    <label>Kolom</label>
+                                    <select v-model="sort.field">
+                                        <option value="judul">Nama Barang</option>
+                                        <option value="qty">Jumlah Stok Bahan Ajar</option>
+                                        <option value="harga">Harga Barang</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Urutan</label>
+                                    <select v-model="sort.order">
+                                        <option value="asc">Terkecil - Terbesar (A - Z)</option>
+                                        <option value="desc">Terbesar - Terkecil (Z - A)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="filter-footer">
+                                <button v-show="isFilter" type="button" class="btn-cancel"
+                                    @:click="resetFilterData()">Reset</button>
+                                <button type="button" class="btn-save" @:click="filterData()">Terapkan</button>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <h4>Daftar Informasi Bahan Ajar</h4>
+                                <button type="button" @click="openModal()">+ Tambah Data</button>
+                            </div>
+                            <table>
+                                <thead>
+                                    <th>Kode Barang</th>
+                                    <th>Nama Barang</th>
+                                    <th>Kategori Mata Kuliah</th>
+                                    <th>UT-Daerah</th>
+                                    <th>Lokasi Rak</th>
+                                    <th>Harga Barang</th>
+                                    <th>Jumlah Stok Bahan Ajar</th>
+                                    <th>Jumlah Stok Safety Bahan Ajar</th>
+                                    <th>Status</th>
+                                    <th>Catatan</th>
+                                    <th>Action</th>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(item, index) in isFilter ? dataFitlerSort : stok" :key="index">
+                                        <td>{{ item.kode }}</td>
+                                        <td>{{ item.judul }}</td>
+                                        <td>{{ item.kategori }}</td>
+                                        <td>{{ item.upbjj }}</td>
+                                        <td>{{ item.lokasiRak }}</td>
+                                        <td>Rp. {{ formatNumber(item.harga) }}</td>
+                                        <td>{{ item.qty }}</td>
+                                        <td>{{ item.safety }}</td>
+                                        <td>
+                                            <span v-if="Number(item.qty) === 0" class="badge badge-danger">Kosong</span>
+                                            <span v-else-if="Number(item.qty) >= item.safety"
+                                                class="badge badge-success">Aman</span>
+                                            <span v-else-if="Number(item.qty) < item.safety"
+                                                class="badge badge-warning">Menipis</span>
+                                            <span v-else class="badge badg-danger">Kosong</span>
+                                        </td>
+                                        <td>
+                                            <div v-html="item.catatanHTML"></div>
+                                        </td>
+                                        <td>
+                                            <div class="btn-wrapper">
+                                                <button type="button" @:click="editModal(item)" class="btn-icon">
+                                                    Edit
+                                                </button>
+                                                <button type="button" @:click="removeItem(item)"
+                                                    class="btn-icon danger">
+                                                    Hapus
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="isFilter ? dataFitlerSort.length === 0 : stok.length === 0">
+                                        <td colspan="11" align="center">Data tidak ditemukan!</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <modal-form-stock :show-modal="showModal" :is-edit="isEdit" @close-modal="closeModal"
+                            @edit-data="editData" @save-data="saveData" v-model="form">
+                        </modal-form-stock>
+                    </div>
+
+                    <div v-show="currentActive === 1" style="margin-top: 1rem;">
+                        <do-tracking></do-tracking>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', function () {
+            feather.replace();
+        })
+    </script>
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
